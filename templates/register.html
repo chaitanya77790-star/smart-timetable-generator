@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% block title %}Sign up{% endblock %}{% block body %}
+<div class="card narrow">
+<h2>Create your account</h2>
+<p class="mu">Your college ID must already exist in the college records. Admin accounts are created by an administrator.</p>
+<form method="post" class="col">{{ csrf_field() }}
+<label>Full name<input name="name" required></label>
+<label>College email<input name="email" type="email" required></label>
+<label>Enrollment number / Faculty ID<input name="college_id" required></label>
+<label>Department<select name="dept_id">{% for d in depts %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}</select></label>
+<label>Account type<select name="role"><option value="student">Student</option><option value="faculty">Faculty</option></select></label>
+<label>Password<span class="pw"><input name="password" type="password" required minlength="8"><button type="button" class="g" data-toggle>Show</button></span></label>
+<label>Confirm password<input name="confirm" type="password" required minlength="8"></label>
+<button class="b">Sign up</button></form>
+<p><a href="{{ url_for('auth.login') }}">Back to log in</a></p>
+</div>{% endblock %}

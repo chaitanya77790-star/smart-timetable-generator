@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block body %}
+<h2>Timetable generator and versions</h2>
+<div class="card"><h3>Generate a new draft</h3>
+<p class="mu">Creates a conflict-free draft for every class using the current subjects, faculty availability, rooms, and settings. Nothing is visible to students until you publish.</p>
+<form method="post" action="{{ url_for('timetable.run_generate') }}">{{ csrf_field() }}<button class="b">Generate timetable</button></form></div>
+<div class="card sc"><h3>Versions</h3><table><tr><th>Version</th><th>Status</th><th>Created</th><th>By</th><th>Sessions</th><th>Note</th><th></th></tr>
+{% for v in versions %}<tr><td>v{{ v.number }}</td><td>{{ v.status }}</td><td>{{ v.created_at }}</td><td>{{ v.by_name }}</td><td>{{ v.n }}</td><td>{{ v.note }}</td><td class="act">
+<a class="g" href="{{ url_for('timetable.view', version=v.id) }}">View</a>
+{% if v.status == 'draft' %}<a class="g" href="{{ url_for('timetable.editor', version=v.id) }}">Edit</a>
+<form method="post" action="{{ url_for('timetable.version_action', vid=v.id, action='publish') }}" data-confirm="Publish this version and notify everyone?">{{ csrf_field() }}<button class="b">Publish</button></form>{% endif %}
+<form method="post" action="{{ url_for('timetable.version_action', vid=v.id, action='copy') }}">{{ csrf_field() }}<button class="g">Copy to draft</button></form>
+{% if v.status != 'published' %}<form method="post" action="{{ url_for('timetable.version_action', vid=v.id, action='delete') }}" data-confirm="Delete this version?">{{ csrf_field() }}<button class="x" aria-label="Delete">&#10005;</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="mu">No versions yet.</td></tr>{% endfor %}</table></div>{% endblock %}

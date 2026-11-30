@@ -1,0 +1,25 @@
+{% extends 'base.html' %}{% block body %}
+{% if user.role == 'admin' %}
+<h2>Admin dashboard</h2>
+<div class="stats">{% for k, v in counts.items() %}<div class="card"><div class="big">{{ v }}</div><div class="mu">{{ {'academic_classes':'Classes','departments':'Departments','students':'Students','faculty':'Faculty','subjects':'Subjects','classrooms':'Rooms and labs'}[k] }}</div></div>{% endfor %}</div>
+<div class="card"><h3>Timetable status</h3>
+{% if latest %}<p>Latest version: <b>{{ latest.number }}</b> ({{ latest.status }}). Published: {{ ver.number if ver else 'none' }}.</p>
+{% if conflicts %}<div class="msg e">{{ conflicts|length }} conflict(s) found.</div><ul>{% for c in conflicts %}<li>{{ c }}</li>{% endfor %}</ul>{% else %}<p class="ok">No conflicts detected.</p>{% endif %}
+{% else %}<p>No timetable yet.</p>{% endif %}
+<a class="b" href="{{ url_for('timetable.generator') }}">Generate or manage timetables</a> <a class="g" href="{{ url_for('timetable.editor') }}">Open editor</a></div>
+<div class="grid"><div class="card"><h3>Recent activity</h3>{% for l in logs %}<div class="logrow"><span class="mu">{{ l.ts }}</span> {{ l.action }}</div>{% endfor %}</div>
+<div class="card"><h3>Notifications</h3>{% for n in notes %}<div class="logrow">{{ n.message }}</div>{% else %}<p class="mu">None.</p>{% endfor %}</div></div>
+{% else %}
+<h2>Welcome, {{ user.name }}</h2>
+{% if not rec %}<div class="msg e">Your account is not linked to a {{ 'faculty' if user.role == 'faculty' else 'student' }} record. Contact the administrator.</div>{% endif %}
+<div class="stats">
+{% if user.role == 'faculty' %}<div class="card"><div class="big">{{ load }}</div><div class="mu">Lectures per week</div></div><div class="card"><div class="big">{{ rec.max_load if rec else 0 }}</div><div class="mu">Weekly limit</div></div>
+{% else %}<div class="card"><div class="big">{{ rec.label if rec else '-' }}</div><div class="mu">Your class</div></div>{% endif %}
+<div class="card"><div class="big">{{ ver.number if ver else '-' }}</div><div class="mu">Published version</div></div></div>
+<div class="card sc"><h3>Today's schedule</h3>
+{% if today %}<table><tr><th>Time</th><th>Subject</th><th>{{ 'Class' if user.role == 'faculty' else 'Faculty' }}</th><th>Room</th></tr>
+{% for t in today %}<tr><td>{{ slots[t.period] }}</td><td>{{ t.sname }} ({{ t.code }})</td><td>{{ t.clabel if user.role == 'faculty' else t.fname }}</td><td>{{ t.room_no }}</td></tr>{% endfor %}</table>
+{% else %}<p class="mu">No lectures today.</p>{% endif %}
+<a class="b" href="{{ url_for('timetable.view') }}">Open full timetable</a></div>
+<div class="card"><h3>Notifications</h3>{% for n in notes %}<div class="logrow"><span class="mu">{{ n.created_at }}</span> {{ n.message }}</div>{% else %}<p class="mu">No notifications.</p>{% endfor %}</div>
+{% endif %}{% endblock %}

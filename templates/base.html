@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#09080E">
+<title>{% block title %}Smart Timetable Generator{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head><body>
+{% if user %}
+<div class="shell">
+<aside class="side">
+<div class="brand">Smart Timetable<br><small>{{ cfg.college }}</small></div>
+<nav>
+<a href="{{ url_for('portal.dashboard') }}">Dashboard</a>
+{% if user.role == 'admin' %}
+<span class="grp">College data</span>
+<a href="{{ url_for('admin.crud', ent='departments') }}">Departments</a>
+<a href="{{ url_for('admin.crud', ent='classes') }}">Classes</a>
+<a href="{{ url_for('admin.crud', ent='students') }}">Students</a>
+<a href="{{ url_for('admin.crud', ent='faculty') }}">Faculty</a>
+<a href="{{ url_for('admin.crud', ent='subjects') }}">Subjects</a>
+<a href="{{ url_for('admin.crud', ent='classrooms') }}">Classrooms and labs</a>
+<a href="{{ url_for('admin.availability') }}">Faculty availability</a>
+<span class="grp">Timetable</span>
+<a href="{{ url_for('timetable.generator') }}">Generator and versions</a>
+<a href="{{ url_for('timetable.editor') }}">Timetable editor</a>
+{% endif %}
+<a href="{{ url_for('timetable.view') }}">{{ 'View timetable' if user.role == 'admin' else 'My timetable' }}</a>
+{% if user.role == 'admin' %}
+<a href="{{ url_for('reports.index') }}">Reports</a>
+<span class="grp">System</span>
+<a href="{{ url_for('admin.users') }}">User management</a>
+<a href="{{ url_for('admin.settings') }}">Settings</a>
+<a href="{{ url_for('admin.audit_log') }}">Audit log</a>
+{% endif %}
+<span class="grp">Account</span>
+<a href="{{ url_for('portal.notifications') }}">Notifications{% if unread %} <b class="badge">{{ unread }}</b>{% endif %}</a>
+<a href="{{ url_for('auth.profile') }}">Profile and password</a>
+<form method="post" action="{{ url_for('auth.logout') }}">{{ csrf_field() }}<button class="link">Log out ({{ user.name }})</button></form>
+</nav></aside>
+<main>
+{% else %}<main class="plain">{% endif %}
+{% for cat, m in get_flashed_messages(with_categories=true) %}<div class="msg {{ cat }}" role="status">{{ m }}</div>{% endfor %}
+{% block body %}{% endblock %}
+</main>
+{% if user %}</div>{% endif %}
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body></html>

@@ -1,0 +1,3 @@
+{% extends 'base.html' %}{% block body %}
+<h2>Audit log</h2><div class="card sc"><table><tr><th>Time</th><th>User</th><th>Action</th></tr>
+{% for r in rows %}<tr><td>{{ r.ts }}</td><td>{{ r.email or '-' }}</td><td>{{ r.action }}</td></tr>{% endfor %}</table></div>{% endblock %}

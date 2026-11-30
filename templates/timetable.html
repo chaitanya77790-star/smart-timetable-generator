@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block body %}
+<h2>{{ 'Timetable' if user.role == 'admin' else 'My timetable' }}</h2>
+<div class="card ctl">
+{% if user.role == 'admin' %}<form method="get" class="row">
+<label>Version<select name="version" onchange="this.form.submit()">{% for x in versions %}<option value="{{ x.id }}" {{ 'selected' if ver and x.id == ver.id }}>v{{ x.number }} ({{ x.status }})</option>{% endfor %}</select></label>
+<label>View by<select name="v" onchange="this.form.e.value='';this.form.submit()"><option value="c" {{ 'selected' if v == 'c' }}>Class</option><option value="f" {{ 'selected' if v == 'f' }}>Faculty</option><option value="r" {{ 'selected' if v == 'r' }}>Room</option></select></label>
+<label>Show<select name="e" onchange="this.form.submit()">{% for i, l in items %}<option value="{{ i }}" {{ 'selected' if i == e }}>{{ l }}</option>{% endfor %}</select></label></form>{% endif %}
+{% if ver and e %}<div class="row"><span class="mu">Version {{ ver.number }} ({{ ver.status }})</span>
+<a class="g" href="{{ url_for('timetable.export', fmt='pdf', version=ver.id, v=v, e=e) }}">PDF</a><a class="g" href="{{ url_for('timetable.export', fmt='xlsx', version=ver.id, v=v, e=e) }}">Excel</a>
+<a class="g" href="{{ url_for('timetable.export', fmt='csv', version=ver.id, v=v, e=e) }}">CSV</a><button class="g" type="button" onclick="window.print()">Print</button></div>{% endif %}</div>
+{% if not ver %}<div class="card">No timetable has been published yet.</div>
+{% elif not e %}<div class="card">Your account is not linked to a class or faculty record. Contact the administrator.</div>
+{% else %}{% if not grid and user.role != 'admin' %}<div class="msg e">No sessions are scheduled for you in version {{ ver.number }}. Timetables are generated for the current academic year ({{ cfg.year }}) only.</div>{% endif %}<div class="card">{% set editable = false %}{% include '_grid.html' %}</div>{% endif %}{% endblock %}

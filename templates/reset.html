@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% block title %}Reset password{% endblock %}{% block body %}
+<div class="card narrow"><h2>Reset password</h2>
+<form method="post" class="col">{{ csrf_field() }}
+<label>New password<span class="pw"><input name="password" type="password" required minlength="8"><button type="button" class="g" data-toggle>Show</button></span></label>
+<label>Confirm new password<input name="confirm" type="password" required minlength="8"></label>
+<p class="mu small">At least 8 characters, with letters and numbers.</p>
+<button class="b">Reset password</button></form>
+<p><a href="{{ url_for('auth.login') }}">Back to log in</a></p></div>{% endblock %}

@@ -1,0 +1,2 @@
+{% extends 'base.html' %}{% block body %}
+<h2>Notifications</h2><div class="card">{% for n in rows %}<div class="logrow"><span class="mu">{{ n.created_at }}</span> {{ n.message }}{% if not n.read_at %} <b class="badge">new</b>{% endif %}</div>{% else %}<p class="mu">No notifications yet.</p>{% endfor %}</div>{% endblock %}

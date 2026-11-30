@@ -1,0 +1,8 @@
+<div class="sc"><table class="tt"><tr><th>Time</th>{% for d in range(cfg.days) %}<th>{{ DAYS[d] }}</th>{% endfor %}</tr>
+{% for p in range(cfg.periods) %}
+{% if cfg.brk and p == cfg.brk %}<tr class="brk"><th>{{ brk_label }}</th><td colspan="{{ cfg.days }}">Break</td></tr>{% endif %}
+<tr><th>{{ slots[p] }}</th>{% for d in range(cfg.days) %}{% set x = grid.get((d, p)) %}
+<td{% if editable %} class="c" tabindex="0" data-day="{{ d }}" data-period="{{ p }}"{% if x %} data-id="{{ x.id }}" data-subject="{{ x.subject_id }}" data-faculty="{{ x.faculty_id }}" data-room="{{ x.room_id }}"{% endif %}{% endif %}{% if x %} style="--h:{{ (x.subject_id * 67) % 360 }}"{% endif %}>
+{% if x %}<b>{{ x.sname }}</b> <span class="mu">{{ x.scode }}{{ ' (practical)' if x.stype == 'practical' }}</span>
+<small>{% if v == 'c' %}{{ x.fname }} &middot; {{ x.room_no }}{% elif v == 'f' %}{{ x.clabel }} &middot; {{ x.room_no }}{% else %}{{ x.clabel }} &middot; {{ x.fname }}{% endif %}</small>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+</table></div>

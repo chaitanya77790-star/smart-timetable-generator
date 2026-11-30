@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% block body %}
+<h2>Profile and password</h2>
+<div class="grid">
+<div class="card"><h3>Profile</h3><form method="post" class="col">{{ csrf_field() }}<input type="hidden" name="action" value="name">
+<label>Full name<input name="name" value="{{ user.name }}" required></label>
+<label>Email<input value="{{ user.email }}" disabled></label>
+<label>Role<input value="{{ user.role }}" disabled></label><button class="b">Save</button></form></div>
+<div class="card"><h3>Change password</h3><form method="post" class="col">{{ csrf_field() }}<input type="hidden" name="action" value="password">
+<label>Current password<input name="current" type="password" required></label>
+<label>New password<input name="new" type="password" required minlength="8"></label>
+<label>Confirm new password<input name="confirm" type="password" required minlength="8"></label><button class="b">Change password</button></form></div>
+</div>{% endblock %}

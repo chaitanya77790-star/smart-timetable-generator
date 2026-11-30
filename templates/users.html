@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% block body %}
+<h2>User management</h2>
+<div class="card sc"><table><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Created</th><th></th></tr>
+{% for r in rows %}<tr><td>{{ r.name }}</td><td>{{ r.email }}</td><td>{{ r.role }}</td><td>{{ r.status }}</td><td>{{ r.created_at }}</td>
+<td><form method="post" action="{{ url_for('admin.user_status', uid=r.id) }}">{{ csrf_field() }}<button class="g">{{ 'Disable' if r.status == 'active' else 'Enable' }}</button></form></td></tr>{% endfor %}</table></div>
+<div class="card"><h3>Create another administrator</h3>
+<form method="post" action="{{ url_for('admin.create_admin') }}" class="row">{{ csrf_field() }}
+<label>Name<input name="name" required></label><label>Email<input name="email" type="email" required></label><label>Password<input name="password" type="password" required minlength="8"></label>
+<button class="b">Create admin</button></form></div>{% endblock %}

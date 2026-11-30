@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% block body %}
+<h2>Settings</h2>
+<div class="card"><h3>College and timetable timings</h3>
+<form method="post" class="row">{{ csrf_field() }}
+<label>College name<input name="college" value="{{ cfg.college }}"></label>
+<label>Current academic year<input name="year" value="{{ cfg.year }}" pattern="\d{4}-\d{2}" placeholder="2026-27" required></label>
+<label>Working days<select name="days">{% for n in (5, 6) %}<option {{ 'selected' if n == cfg.days }}>{{ n }}</option>{% endfor %}</select></label>
+<label>Periods per day<select name="periods">{% for n in range(2, 11) %}<option {{ 'selected' if n == cfg.periods }}>{{ n }}</option>{% endfor %}</select></label>
+<label>Break after period (0 = none)<select name="brk">{% for n in range(0, 11) %}<option {{ 'selected' if n == cfg.brk }}>{{ n }}</option>{% endfor %}</select></label>
+<label>College starts<input type="time" name="start" value="{{ '%02d:%02d' % (cfg.start // 60, cfg.start % 60) }}" required></label>
+<label>Lecture minutes<input type="number" name="dur" min="20" max="180" value="{{ cfg.dur }}"></label>
+<label>Break minutes<input type="number" name="brk_len" min="0" max="120" value="{{ cfg.brk_len }}"></label>
+<button class="b">Save settings</button></form>
+<p class="mu">Practicals take 2 consecutive periods and never cross the break. Timetables are generated for the current academic year only. After changing timings or the year, generate a new draft.</p></div>{% endblock %}

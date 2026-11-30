@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% block body %}
+<h2>Faculty availability</h2>
+<div class="card"><form method="get" class="row"><label>Faculty<select name="f" onchange="this.form.submit()">{% for f in fac %}<option value="{{ f.id }}" {{ 'selected' if f.id == fid }}>{{ f.name }}</option>{% endfor %}</select></label></form></div>
+{% if fid %}<form method="post" class="card sc">{{ csrf_field() }}<input type="hidden" name="f" value="{{ fid }}">
+<h3>Tick the periods when this teacher is NOT available</h3>
+<table class="tt"><tr><th>Time</th>{% for d in range(cfg.days) %}<th>{{ DAYS[d] }}</th>{% endfor %}</tr>
+{% for p in range(cfg.periods) %}<tr><th>{{ slots[p] }}</th>{% for d in range(cfg.days) %}<td><label class="chk"><input type="checkbox" name="u{{ d }}_{{ p }}" {{ 'checked' if (d, p) in busy }}> Busy</label></td>{% endfor %}</tr>{% endfor %}</table>
+<button class="b">Save availability</button></form>{% endif %}{% endblock %}

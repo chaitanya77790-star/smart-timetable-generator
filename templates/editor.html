@@ -1,0 +1,22 @@
+{% extends 'base.html' %}{% block body %}
+<h2>Timetable editor</h2>
+<div class="card ctl"><form method="get" class="row">
+<label>Version<select name="version" onchange="this.form.submit()">{% for x in versions %}<option value="{{ x.id }}" {{ 'selected' if x.id == ver.id }}>v{{ x.number }} ({{ x.status }})</option>{% endfor %}</select></label>
+<label>Class<select name="e" onchange="this.form.submit()">{% for i, l in items %}<option value="{{ i }}" {{ 'selected' if i == e }}>{{ l }}</option>{% endfor %}</select></label></form></div>
+{% if conflicts %}<div class="msg e"><b>{{ conflicts|length }} conflict(s) in this version:</b><ul>{% for c in conflicts %}<li>{{ c }}</li>{% endfor %}</ul></div>{% endif %}
+<div class="card">{% set v = 'c' %}{% set editable = ver.status == 'draft' %}{% include '_grid.html' %}</div>
+{% if ver.status != 'draft' %}<div class="card"><p>Version {{ ver.number }} is {{ ver.status }} and cannot be edited.</p>
+<form method="post" action="{{ url_for('timetable.version_action', vid=ver.id, action='copy') }}">{{ csrf_field() }}<button class="b">Create an editable draft copy</button></form></div>
+{% else %}
+<div class="card"><h3 id="ftitle">Select a cell to edit or add a session</h3>
+<form method="post" action="{{ url_for('timetable.editor_save') }}" class="row" id="ef">{{ csrf_field() }}
+<input type="hidden" name="version" value="{{ ver.id }}"><input type="hidden" name="class_id" value="{{ e }}"><input type="hidden" name="id" id="f_id">
+<label>Day<select name="day" id="f_day">{% for d in range(cfg.days) %}<option value="{{ d }}">{{ DAYS[d] }}</option>{% endfor %}</select></label>
+<label>Period<select name="period" id="f_period">{% for p in range(cfg.periods) %}<option value="{{ p }}">P{{ p + 1 }} {{ slots[p] }}</option>{% endfor %}</select></label>
+<label>Subject<select name="subject_id" id="f_subject">{% for s in subs %}<option value="{{ s.id }}">{{ s.name }} ({{ s.code }})</option>{% endfor %}</select></label>
+<label>Faculty<select name="faculty_id" id="f_faculty">{% for i, l in fac %}<option value="{{ i }}">{{ l }}</option>{% endfor %}</select></label>
+<label>Room<select name="room_id" id="f_room">{% for r in rooms %}<option value="{{ r.id }}">{{ r.room_no }} ({{ r.type }}, {{ r.capacity }})</option>{% endfor %}</select></label>
+<button class="b">Save session</button>
+<button class="g" formaction="{{ url_for('timetable.editor_delete') }}" data-confirm="Remove this session?">Remove session</button></form>
+<p class="mu">Every change is checked for faculty, room, and class clashes, faculty availability, room type, and capacity before it is saved.</p></div>{% endif %}
+{% endblock %}
