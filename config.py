@@ -6,7 +6,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-me")
-    DATABASE = os.environ.get("DATABASE", os.path.join(BASE, "timetable.db"))
+    DATABASE = os.environ.get("DATABASE_URL", os.environ.get("DATABASE", os.path.join(BASE, "timetable.db")))
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.environ.get("HTTPS") == "1"  # set HTTPS=1 in production

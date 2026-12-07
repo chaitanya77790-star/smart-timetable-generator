@@ -23,6 +23,46 @@ create table if not exists password_resets(id integer primary key, user_id integ
 create table if not exists audit_logs(id integer primary key, user_id integer, action text, ts text);
 """
 
+class PGCursor:
+    def __init__(self, cursor): self.cursor = cursor; self.lastrowid = None
+    def fetchone(self): return self.cursor.fetchone()
+    def fetchall(self): return self.cursor.fetchall()
+    def __iter__(self): return iter(self.cursor)
+
+class PGConnection:
+    def __init__(self, raw): self.raw = raw
+    def execute(self, sql, args=()):
+        import psycopg2.extras
+        # Only tables with generated integer IDs can use lastrowid. settings has no id.
+        m = re.match(r"\s*insert\s+into\s+([a-zA-Z_]+)", sql, re.I)
+        table = m.group(1).lower() if m else None
+        needs_id = bool(m and table != "settings" and " returning " not in sql.lower())
+        query = sql.rstrip().rstrip(';')
+        if needs_id:
+            query += " RETURNING id"
+        cur = self.raw.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute(query.replace("?", "%s"), args)
+        wrapped = PGCursor(cur)
+        if needs_id:
+            row = cur.fetchone()
+            wrapped.lastrowid = row["id"] if row else None
+        return wrapped
+    def executemany(self, sql, args):
+        cur = self.raw.cursor(); cur.executemany(sql.replace("?", "%s"), args); return PGCursor(cur)
+    def commit(self): self.raw.commit()
+    def close(self): self.raw.close()
+    def executescript(self, sql):
+        for statement in sql.split(';'):
+            if statement.strip(): self.execute(statement)
+
+
+def _connect(database):
+    if database.startswith(('postgres://', 'postgresql://')):
+        import psycopg2
+        raw = psycopg2.connect(database)
+        return PGConnection(raw)
+    return sqlite3.connect(database)
+
 
 def now():
     return datetime.now().isoformat(timespec="seconds")
@@ -30,8 +70,9 @@ def now():
 
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(current_app.config["DATABASE"])
-        g.db.row_factory = sqlite3.Row
+        g.db = _connect(current_app.config["DATABASE"])
+        if not current_app.config["DATABASE"].startswith(('postgres://', 'postgresql://')):
+            g.db.row_factory = sqlite3.Row
     return g.db
 
 
@@ -56,8 +97,12 @@ def init_app(app):
         d = g.pop("db", None)
         if d:
             d.close()
-    c = sqlite3.connect(app.config["DATABASE"])
-    c.executescript(SCHEMA)
+    c = _connect(app.config["DATABASE"])
+    if app.config["DATABASE"].startswith(('postgres://', 'postgresql://')):
+        pg_schema = re.sub(r"id integer primary key", "id serial primary key", SCHEMA, flags=re.I)
+        c.executescript(pg_schema)
+    else:
+        c.executescript(SCHEMA)
     if not c.execute("select 1 from users").fetchone():
         seed(c)
     c.commit()

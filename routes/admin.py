@@ -1,6 +1,11 @@
 import csv
 import io
 import sqlite3
+try:
+    import psycopg2
+    DB_INTEGRITY_ERRORS = (sqlite3.IntegrityError, psycopg2.IntegrityError)
+except ImportError:
+    DB_INTEGRITY_ERRORS = (sqlite3.IntegrityError,)
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from werkzeug.security import generate_password_hash
 from db import now, one, q, run
@@ -84,7 +89,7 @@ def save(ent):
             run(f"insert into {spec['table']}({','.join(cols)}) values({','.join('?' * len(cols))})", vals)
         audit(f"{spec['title']}: {'updated' if rid else 'added'} {vals[0]}")
         flash("Saved.", "o")
-    except sqlite3.IntegrityError:
+    except DB_INTEGRITY_ERRORS:
         flash("That code, number, or combination already exists.", "e")
     return back
 
@@ -114,12 +119,13 @@ def import_students():
     for r in csv.DictReader(io.StringIO(f.read().decode("utf-8-sig", "ignore"))):
         c = one("""select c.id from academic_classes c join departments d on d.id=c.dept_id
                    where d.code=? and c.semester=? and c.division=?""", ((r.get("dept_code") or "").strip(), (r.get("semester") or "").strip(), (r.get("division") or "").strip()))
+        if not c or not (r.get("name") or "").strip():
+            bad += 1
+            continue
         try:
-            if not c or not (r.get("name") or "").strip():
-                raise sqlite3.IntegrityError
             run("insert into students(name,enrollment,class_id) values(?,?,?)", (r["name"].strip(), (r.get("enrollment") or "").strip(), c["id"]))
             ok += 1
-        except sqlite3.IntegrityError:
+        except DB_INTEGRITY_ERRORS:
             bad += 1
     audit(f"Imported students: {ok} added, {bad} skipped")
     flash(f"{ok} student(s) imported, {bad} skipped (duplicate, missing, or unknown class).", "o" if ok else "e")
