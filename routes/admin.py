@@ -1,7 +1,7 @@
 import sqlite3
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from werkzeug.security import generate_password_hash
-from db import now, one, q, run
+from db import now, one, q, qt, run
 from helpers import CLASS_LABEL as _CL, DAYS, cfg
 import re
 
@@ -53,7 +53,7 @@ def options(spec):
 def crud(ent):
     spec = ENT.get(ent) or abort(404)
     edit = one(f"select * from {spec['table']} where id=?", (request.args.get("edit", type=int),)) if request.args.get("edit") else None
-    return render_template("crud.html", ent=ent, spec=spec, rows=q(spec["sql"]), edit=edit, options=options(spec))
+    return render_template("crud.html", ent=ent, spec=spec, rows=qt(spec["sql"]), edit=edit, options=options(spec))
 
 
 @bp.post("/<ent>/save")
@@ -83,8 +83,9 @@ def save(ent):
             run(f"insert into {spec['table']}({','.join(cols)}) values({','.join('?' * len(cols))})", vals)
         audit(f"{spec['title']}: {'updated' if rid else 'added'} {vals[0]}")
         flash("Saved.", "o")
-    except Exception:
-        flash("That code, number, or combination already exists.", "e")
+    except Exception as e:
+        duplicate = "unique" in str(e).lower() or "duplicate" in str(e).lower() or e.__class__.__name__ == "IntegrityError"
+        flash("That code, number, or combination already exists." if duplicate else "Could not save this record. Please check the values and try again.", "e")
     return back
 
 

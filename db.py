@@ -50,6 +50,7 @@ class PGConnection:
     def executemany(self, sql, args):
         cur = self.raw.cursor(); cur.executemany(sql.replace("?", "%s"), args); return PGCursor(cur)
     def commit(self): self.raw.commit()
+    def rollback(self): self.raw.rollback()
     def close(self): self.raw.close()
     def executescript(self, sql):
         for statement in sql.split(';'):
@@ -80,14 +81,30 @@ def q(sql, a=()):
     return get_db().execute(sql, a).fetchall()
 
 
+def qt(sql, a=()):
+    """Rows as plain tuples (identical on SQLite and PostgreSQL). PostgreSQL rows are dicts, which hide duplicate column names."""
+    conn = get_db()
+    if hasattr(conn, "raw"):  # PostgreSQL wrapper
+        cur = conn.raw.cursor()
+        cur.execute(sql.replace("?", "%s"), a)
+        rows = cur.fetchall()
+        cur.close()
+        return rows
+    return [tuple(r) for r in conn.execute(sql, a).fetchall()]
+
+
 def one(sql, a=()):
     return get_db().execute(sql, a).fetchone()
 
 
 def run(sql, a=()):
     c = get_db()
-    cur = c.execute(sql, a)
-    c.commit()
+    try:
+        cur = c.execute(sql, a)
+        c.commit()
+    except Exception:
+        c.rollback()  # on PostgreSQL a failed statement would otherwise block every later query
+        raise
     return cur.lastrowid
 
 

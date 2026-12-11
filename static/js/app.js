@@ -20,3 +20,16 @@ if (ef) {
     td.onkeydown = function (e) { if (e.key === 'Enter') pick(); };
   });
 }
+
+// Live search for the list pages
+(function () {
+  var input = document.getElementById('tableSearch'), table = document.getElementById('recordsTable');
+  if (!input || !table) return;
+  input.addEventListener('input', function () {
+    var term = input.value.trim().toLowerCase();
+    table.querySelectorAll('tr').forEach(function (row, i) {
+      if (i === 0) return;
+      row.hidden = !row.textContent.toLowerCase().includes(term);
+    });
+  });
+})();

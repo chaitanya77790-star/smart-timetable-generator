@@ -6,25 +6,13 @@ from helpers import DAYS, break_label, cfg, slot_times
 from security import check_csrf, csrf_field
 from services.notification_service import unread
 
+
 def create_app(test_config=None):
     app = Flask(__name__)
     app.config.from_object(Config)
-
     if test_config:
         app.config.update(test_config)
-
-    database = app.config.get("DATABASE", "")
-
-    print("DATABASE_URL_PRESENT:", bool(database))
-    print("DATABASE_PREFIX:", repr(database[:15]))
-    print(
-    "DATABASE_KIND:",
-    "postgres" if database.startswith(("postgres://", "postgresql://"))
-    else "sqlite_or_missing"
-)
-
     db.init_app(app)
-
     if app.config.get("BOOTSTRAP"):
         with app.app_context():
             from services.draft_service import bootstrap

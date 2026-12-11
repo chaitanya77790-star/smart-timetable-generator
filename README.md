@@ -3,14 +3,22 @@
 A complete college timetable management system built with **Python (Flask)** and **SQLite for local development**, with **Supabase PostgreSQL support for deployment**.
 Theme: Vampire Black `#09080E` and Blaze Orange `#FE6807`. The sidebar is always black; the page area follows the device light or dark setting.
 
-## Run it
+## Run it (Windows)
+1. Install Python 3.11 or newer from python.org and enable **Add Python to PATH**.
+2. Double-click `run.bat` (or run it from Command Prompt). It creates a local `.venv`, installs dependencies, and starts the app.
+3. Open http://127.0.0.1:5000. The first start builds the database and timetable.
+
+Manual setup (Windows/macOS/Linux):
 ```
-pip install -r requirements.txt
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 python app.py
 ```
-Open http://127.0.0.1:5000. The first start takes a few seconds while it builds the database and the timetable.
 
-Run the tests: `python -m pytest`
+Run tests after installing dependencies: `python -m pytest -q`. If startup reports `ModuleNotFoundError: flask`, dependencies have not been installed into the Python environment used to launch the app; run `python -m pip install -r requirements.txt` with that same interpreter.
 
 ## Your college data (loaded automatically)
 The files in `data/` come from the four PDFs you provided:
@@ -97,3 +105,8 @@ Tick **Update existing records** to change people who are already in the system 
 
 ### Supabase / Vercel deployment
 Set `DATABASE_URL` in Vercel to your Supabase PostgreSQL connection URI. The app prefers `DATABASE_URL` and falls back to local SQLite only when it is not set. URL-encode special characters in the database password. Never commit the connection URI or real passwords.
+
+## Running on PostgreSQL (for example on Vercel)
+Set the `DATABASE_URL` environment variable to your `postgresql://...` address; without it the app uses the local `timetable.db` (SQLite).
+The code works on both. The list pages read rows as plain tuples, because PostgreSQL returns rows as dictionaries, and a failed save is rolled back so later queries keep working.
+Also set `SECRET_KEY` and `HTTPS=1`. Vercel has no permanent disk, so a hosted PostgreSQL database is required there.

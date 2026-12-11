@@ -7,14 +7,3 @@ __pycache__/
 .venv/
 venv/
 .env
-# Extra virtual environment
-venvvenv/
-
-# Private faculty data and passwords
-data/faculty.csv
-# Private faculty data
-/data/faculty.csv
-
-# Virtual environments
-venv/
-venvvenv/

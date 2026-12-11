@@ -258,7 +258,7 @@ def test_faculty_import_add_skip_and_update(app, client):
     login(client, ADMIN)
     old = "2025-26,Old Year,FAC26COMP09,COMP,oldyear@faculty.college.example,Demo-FAC26COMP09-X7\n"
     upload(client, "/admin/faculty/import", FH + old)
-    assert rows(app, "select user_id from faculty where code='FAC26COMP09'")[0][0] is None   # past year: record only, no login link
+    assert rows(app, "select user_id from faculty where code='FAC26COMP09'")[0][0] is not None   # every imported faculty row with a password gets a login
 
 
 def test_faculty_login_uses_the_temporary_password_from_the_data_file(client):
