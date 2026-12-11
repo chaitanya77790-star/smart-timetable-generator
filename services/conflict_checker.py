@@ -13,7 +13,7 @@ def _name(col, k):
 def find_conflicts(version_id):
     out = []
     for col, lab in (("faculty_id", "Faculty"), ("room_id", "Room"), ("class_id", "Class")):
-        for r in q(f"select {col} k, day, period, count(*) n from timetable_sessions where version_id=? group by 1,2,3 having n>1", (version_id,)):
+        for r in q(f"select {col} k, day, period, count(*) n from timetable_sessions where version_id=? group by 1,2,3 having count(*)>1", (version_id,)):
             out.append(f"{lab} {_name(col, r['k'])} is booked {r['n']} times on {DAYS[r['day']]} P{r['period'] + 1}.")
     for r in q("""select f.name, ts.day, ts.period from timetable_sessions ts join unavailability u on u.faculty_id=ts.faculty_id
                   and u.day=ts.day and u.period=ts.period join faculty f on f.id=ts.faculty_id where ts.version_id=?""", (version_id,)):
