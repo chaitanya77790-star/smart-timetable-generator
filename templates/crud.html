@@ -2,7 +2,7 @@
 <h2>{{ spec.title }}</h2>
 <div class="card"><label>Search {{ spec.title|lower }}<input id="tableSearch" type="search" placeholder="Type to search..." autocomplete="off"></label></div>
 <div class="card sc"><table id="recordsTable"><tr>{% for c in spec.cols %}<th>{{ c }}</th>{% endfor %}<th></th></tr>
-{% for r in rows %}<tr>{% for v in (r|list)[1:] %}<td>{{ v }}</td>{% endfor %}
+{% for r in rows %}<tr>{% for v in (r.values()|list)[1:] %}<td>{{ v }}</td>{% endfor %}
 <td class="act"><a class="g" href="{{ url_for('admin.crud', ent=ent, edit=r['id']) }}#record-form">Edit</a>
 <form method="post" action="{{ url_for('admin.delete', ent=ent, rid=r['id']) }}" data-confirm="Delete this record?">{{ csrf_field() }}<button class="x" aria-label="Delete">&#10005;</button></form></td></tr>
 {% else %}<tr><td colspan="{{ spec.cols|length + 1 }}" class="mu">No records yet.</td></tr>{% endfor %}</table></div>
