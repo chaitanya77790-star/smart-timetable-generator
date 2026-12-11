@@ -14,12 +14,14 @@ def create_app(test_config=None):
         app.config.update(test_config)
 
     database = app.config.get("DATABASE", "")
+
     print("DATABASE_URL_PRESENT:", bool(database))
+    print("DATABASE_PREFIX:", repr(database[:15]))
     print(
-        "DATABASE_KIND:",
-        "postgres" if database.startswith(("postgres://", "postgresql://"))
-        else "sqlite_or_missing"
-    )
+    "DATABASE_KIND:",
+    "postgres" if database.startswith(("postgres://", "postgresql://"))
+    else "sqlite_or_missing"
+)
 
     db.init_app(app)
 
