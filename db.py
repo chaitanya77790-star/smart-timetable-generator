@@ -137,7 +137,7 @@ def init_app(app):
     c.execute("update students set academic_year=(select year from academic_classes where academic_classes.id=students.class_id) where academic_year is null")
     c.execute("update students set mail_id=(select email from users where users.id=students.user_id) where mail_id is null and user_id is not null")
     # Upgrade legacy branch-number enrollments to STU-YY-BRANCH-RANDOM.
-    legacy_rows = c.execute("select s.id, s.academic_year, d.code from students s join academic_classes ac on ac.id=s.class_id join departments d on d.id=ac.dept_id where s.enrollment not like 'STU-%'").fetchall()
+    legacy_rows = c.execute("select s.id, s.academic_year, d.code from students s join academic_classes ac on ac.id=s.class_id join departments d on d.id=ac.dept_id where s.enrollment not like ?", ("STU-%",)).fetchall()
     for row in legacy_rows:
         sid, academic_year, branch = (row[0], row[1], row[2]) if not isinstance(row, dict) else (row["id"], row["academic_year"], row["code"])
         yy = str(academic_year or CURRENT_YEAR)[:4][-2:]
