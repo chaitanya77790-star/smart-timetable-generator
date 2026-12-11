@@ -23,9 +23,12 @@ ENT = {
                     fields=[("dept_id", "Department", "select", "depts"), ("semester", "Semester", "number", None), ("division", "Division", "text", None),
                             ("year", "Academic year", "text", None), ("strength", "Student count", "number", None)],
                     sql="select c.id, d.code, c.semester, c.division, c.year, c.strength from academic_classes c join departments d on d.id=c.dept_id order by 2,3,4"),
-    "students": dict(title="Students", table="students", cols=["Name", "Enrollment", "Class", "Academic year", "Account"],
-                     fields=[("name", "Full name", "text", None), ("enrollment", "Enrollment number", "text", None), ("class_id", "Class", "select", "classes"), ("academic_year", "Academic year", "text", None)],
-                     sql=f"select s.id, s.name, s.enrollment, {CLASS_LABEL}, coalesce(s.academic_year,c.year), case when s.user_id is null then 'Not registered' else 'Linked' end from students s join academic_classes c on c.id=s.class_id join departments d on d.id=c.dept_id order by 4,2"),
+    "students": dict(title="Students", table="students", cols=["Name", "Enrollment", "Class", "Pursuing year", "Mail ID", "Account"],
+                     fields=[("name", "Full name", "text", None), ("enrollment", "Enrollment number", "text", None),
+                             ("class_id", "Class", "select", "classes"),
+                             ("pursuing_year", "Pursuing year", "select", [("First Year", "First Year"), ("Second Year", "Second Year"), ("Third Year", "Third Year")]),
+                             ("mail_id", "Mail ID", "email", None)],
+                     sql=f"select s.id, s.name, s.enrollment, {CLASS_LABEL}, case when c.semester in (1,2) then 'First Year' when c.semester in (3,4) then 'Second Year' when c.semester in (5,6) then 'Third Year' else 'Semester '||c.semester end, coalesce(u.email, s.mail_id, '-'), case when s.user_id is null then 'Not linked' else 'Linked' end from students s join academic_classes c on c.id=s.class_id join departments d on d.id=c.dept_id left join users u on u.id=s.user_id order by s.name, s.academic_year"),
     "faculty": dict(title="Faculty", table="faculty", cols=["Code", "Name", "Email", "Dept", "Weekly limit", "Account"],
                     fields=[("code", "Faculty ID", "text", None), ("name", "Full name", "text", None), ("email", "Email", "text", None),
                             ("dept_id", "Department", "select", "depts"), ("max_load", "Max hours per week", "number", None)],
@@ -53,6 +56,13 @@ def options(spec):
 def crud(ent):
     spec = ENT.get(ent) or abort(404)
     edit = one(f"select * from {spec['table']} where id=?", (request.args.get("edit", type=int),)) if request.args.get("edit") else None
+    if edit and ent == "students":
+        edit = dict(edit)
+        cls = one("select semester from academic_classes where id=?", (edit["class_id"],))
+        sem = cls["semester"] if cls else 0
+        edit["pursuing_year"] = "First Year" if sem in (1, 2) else "Second Year" if sem in (3, 4) else "Third Year" if sem in (5, 6) else ""
+        linked_email = one("select email from users where id=?", (edit.get("user_id"),)) if edit.get("user_id") else None
+        edit["mail_id"] = (linked_email["email"] if linked_email else edit.get("mail_id")) or ""
     return render_template("crud.html", ent=ent, spec=spec, rows=qt(spec["sql"]), edit=edit, options=options(spec))
 
 
@@ -61,6 +71,38 @@ def crud(ent):
 def save(ent):
     spec = ENT.get(ent) or abort(404)
     f, vals, back = request.form, [], redirect(url_for("admin.crud", ent=ent))
+    if ent == "students":
+        name = f.get("name", "").strip()
+        enrollment = f.get("enrollment", "").strip()
+        class_id = f.get("class_id", "").strip()
+        pursuing_year = f.get("pursuing_year", "").strip()
+        mail_id = f.get("mail_id", "").strip().lower()
+        if not name or not enrollment or not class_id.isdigit() or pursuing_year not in ("First Year", "Second Year", "Third Year") or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", mail_id):
+            flash("Enter a name, enrollment number, class, pursuing year, and valid mail ID.", "e")
+            return back
+        cls = one("select id, semester, year from academic_classes where id=?", (int(class_id),))
+        expected_year = "First Year" if cls and cls["semester"] in (1, 2) else "Second Year" if cls and cls["semester"] in (3, 4) else "Third Year" if cls and cls["semester"] in (5, 6) else None
+        if not cls or expected_year != pursuing_year:
+            flash("The selected pursuing year must match the selected class.", "e")
+            return back
+        account = one("select id, role from users where email=?", (mail_id,))
+        if account and account["role"] != "student":
+            flash("That mail ID is already used by a non-student account.", "e")
+            return back
+        uid = account["id"] if account else None
+        rid = f.get("id", type=int)
+        try:
+            if rid:
+                run("update students set name=?, enrollment=?, class_id=?, academic_year=?, mail_id=?, user_id=? where id=?",
+                    (name, enrollment, int(class_id), cls["year"], mail_id, uid, rid))
+            else:
+                run("insert into students(name,enrollment,class_id,academic_year,mail_id,user_id) values(?,?,?,?,?,?)",
+                    (name, enrollment, int(class_id), cls["year"], mail_id, uid))
+            audit(f"Students: {'updated' if rid else 'added'} {name}")
+            flash("Student saved.", "o")
+        except Exception as e:
+            flash("That enrollment number or mail ID could not be saved. Check for duplicates.", "e")
+        return back
     for n, label, t, o in spec["fields"]:
         v = f.get(n, "").strip()
         if not v:

@@ -10,11 +10,11 @@
 <form method="post" action="{{ url_for('admin.save', ent=ent) }}" class="row">{{ csrf_field() }}{% if edit %}<input type="hidden" name="id" value="{{ edit['id'] }}">{% endif %}
 {% for name, label, type, opt in spec.fields %}<label>{{ label }}
 {% if type == 'select' %}<select name="{{ name }}" required>{% for v, l in options[name] %}<option value="{{ v }}" {{ 'selected' if edit and edit[name]|string == v|string }}>{{ l }}</option>{% endfor %}</select>
-{% else %}<input name="{{ name }}" type="{{ 'number' if type == 'number' else 'text' }}" {{ 'min=1' if type == 'number' }} value="{{ edit[name] if edit else '' }}" required>{% endif %}</label>{% endfor %}
+{% else %}<input name="{{ name }}" type="{{ type if type in ('number', 'email') else 'text' }}" {{ 'min=1' if type == 'number' }} value="{{ edit[name] if edit else '' }}" required>{% endif %}</label>{% endfor %}
 <button class="b">{{ 'Update' if edit else 'Add' }}</button>{% if edit %}<a class="g" href="{{ url_for('admin.crud', ent=ent) }}">Cancel</a>{% endif %}</form></div>
 {% if ent in ('students', 'faculty') %}<div class="card"><h3>Import {{ ent }} from CSV</h3>
-<p class="mu">Columns: <code>{{ 'academic_year,first_name,last_name,email,password,branch,course_year' if ent == 'students' else 'name,faculty_id,branch,email,password' }}</code><br>
-{% if ent == 'students' %}Course year: First Year, Second Year, or Third Year. A class is created automatically if it does not exist. A password creates the student's login; leave it blank to add the record only.
+<p class="mu">Columns: <code>{{ 'Sr No,First Name,Last Name,User ID/mail,Password,Trade/Branch Name,Pursuing Course Year,Enrollment number' if ent == 'students' else 'name,faculty_id,branch,email,password' }}</code><br>
+{% if ent == 'students' %}Use the exact student columns shown above. Pursuing Course Year: First Year, Second Year, or Third Year. A class is created automatically for the current academic year. Enrollment number is required. Use STU-YY-BRANCH-XXXX (for example, STU-26-IT-5831). A password creates the student login; leave it blank to add the record only.
 {% else %}Branch is the department code (COMP, IT, ...). A password creates the faculty login. Faculty CSV does not include an academic_year column.{% endif %}</p>
 <form method="post" action="{{ url_for('admin.import_students' if ent == 'students' else 'admin.import_faculty') }}" enctype="multipart/form-data" class="row">{{ csrf_field() }}<input type="file" name="file" accept=".csv" required>
 <label class="chk"><input type="checkbox" name="update"> Update existing records (otherwise duplicates are skipped)</label><button class="b">Import</button></form></div>{% endif %}

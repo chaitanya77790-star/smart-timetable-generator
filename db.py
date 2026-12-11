@@ -1,6 +1,7 @@
 import csv
 import os
 import re
+import secrets
 import sqlite3
 from datetime import datetime
 from flask import current_app, g
@@ -11,7 +12,7 @@ create table if not exists settings(k text primary key, v text);
 create table if not exists users(id integer primary key, name text not null, email text unique not null, pw text not null, role text not null, status text not null default 'active', sv integer not null default 0, created_at text);
 create table if not exists departments(id integer primary key, name text not null, code text unique not null, hod text);
 create table if not exists academic_classes(id integer primary key, dept_id integer not null, semester integer not null, division text not null, year text not null, strength integer not null, unique(dept_id, semester, division, year));
-create table if not exists students(id integer primary key, name text not null, enrollment text unique not null, class_id integer not null, user_id integer, academic_year text);
+create table if not exists students(id integer primary key, name text not null, enrollment text unique not null, class_id integer not null, user_id integer, academic_year text, mail_id text);
 create table if not exists faculty(id integer primary key, code text unique not null, name text not null, email text, dept_id integer not null, max_load integer not null, user_id integer);
 create table if not exists subjects(id integer primary key, code text unique not null, name text not null, class_id integer not null, type text not null, weekly_hours integer not null, faculty_id integer not null);
 create table if not exists classrooms(id integer primary key, room_no text unique not null, building text not null, type text not null, capacity integer not null);
@@ -127,7 +128,25 @@ def init_app(app):
         has_year = any(row[1] == "academic_year" for row in c.execute("pragma table_info(students)").fetchall())
     if not has_year:
         c.execute("alter table students add column academic_year text")
+    if app.config["DATABASE"].startswith(('postgres://', 'postgresql://')):
+        has_mail_id = c.execute("select 1 from information_schema.columns where table_name='students' and column_name='mail_id'").fetchone()
+    else:
+        has_mail_id = any(row[1] == "mail_id" for row in c.execute("pragma table_info(students)").fetchall())
+    if not has_mail_id:
+        c.execute("alter table students add column mail_id text")
     c.execute("update students set academic_year=(select year from academic_classes where academic_classes.id=students.class_id) where academic_year is null")
+    c.execute("update students set mail_id=(select email from users where users.id=students.user_id) where mail_id is null and user_id is not null")
+    # Upgrade legacy branch-number enrollments to STU-YY-BRANCH-RANDOM.
+    legacy_rows = c.execute("select s.id, s.academic_year, d.code from students s join academic_classes ac on ac.id=s.class_id join departments d on d.id=ac.dept_id where s.enrollment not like 'STU-%'").fetchall()
+    for row in legacy_rows:
+        sid, academic_year, branch = (row[0], row[1], row[2]) if not isinstance(row, dict) else (row["id"], row["academic_year"], row["code"])
+        yy = str(academic_year or CURRENT_YEAR)[:4][-2:]
+        while True:
+            enrollment = f"STU-{yy}-{branch}-{secrets.randbelow(9000) + 1000}"
+            exists = c.execute("select 1 from students where enrollment=?", (enrollment,)).fetchone()
+            if not exists:
+                break
+        c.execute("update students set enrollment=? where id=?", (enrollment, sid))
     if not c.execute("select 1 from users").fetchone():
         seed(c)
     c.commit()
@@ -200,9 +219,10 @@ def seed(c):
     for r in _csv("students.csv"):
         uid = c.execute("insert into users(name,email,pw,role,created_at) values(?,?,?,'student',?)",
                         (f"{r['first_name']} {r['last_name']}", r["email"], _demo_hash(r["password"]), now())).lastrowid
-        num = re.search(r"\.(\d{3})@", r["email"]).group(1)
+        yy = r["academic_year"][:4][-2:]
+        enrollment = f"STU-{yy}-{r['branch']}-{secrets.randbelow(9000) + 1000}"
         c.execute("insert into students(name,enrollment,class_id,user_id,academic_year) values(?,?,?,?,?)",
-                  (f"{r['first_name']} {r['last_name']}", f"{r['branch']}-{num}", cls[(r["academic_year"], r["branch"], r["course_year"])], uid, r["academic_year"]))
+                  (f"{r['first_name']} {r['last_name']}", enrollment, cls[(r["academic_year"], r["branch"], r["course_year"])], uid, r["academic_year"]))
     # One faculty login per email; prefer the current-year FAC27 password.
     accounts = {}
     for r in faculty:
