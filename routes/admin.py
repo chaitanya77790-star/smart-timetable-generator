@@ -1,19 +1,13 @@
-import csv
-import io
 import sqlite3
-try:
-    import psycopg2
-    DB_INTEGRITY_ERRORS = (sqlite3.IntegrityError, psycopg2.IntegrityError)
-except ImportError:
-    DB_INTEGRITY_ERRORS = (sqlite3.IntegrityError,)
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from werkzeug.security import generate_password_hash
 from db import now, one, q, run
 from helpers import CLASS_LABEL as _CL, DAYS, cfg
 import re
 
-CLASS_LABEL = _CL + "||' '||c.year"  # admin lists also show the academic year
+CLASS_LABEL = _CL  # academic year is stored and displayed separately for students
 from security import audit, role, strong
+from services import import_service
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 TYPES = [("theory", "Theory"), ("practical", "Practical")]
@@ -29,9 +23,9 @@ ENT = {
                     fields=[("dept_id", "Department", "select", "depts"), ("semester", "Semester", "number", None), ("division", "Division", "text", None),
                             ("year", "Academic year", "text", None), ("strength", "Student count", "number", None)],
                     sql="select c.id, d.code, c.semester, c.division, c.year, c.strength from academic_classes c join departments d on d.id=c.dept_id order by 2,3,4"),
-    "students": dict(title="Students", table="students", cols=["Name", "Enrollment", "Class", "Account"],
-                     fields=[("name", "Full name", "text", None), ("enrollment", "Enrollment number", "text", None), ("class_id", "Class", "select", "classes")],
-                     sql=f"select s.id, s.name, s.enrollment, {CLASS_LABEL}, case when s.user_id is null then 'Not registered' else 'Linked' end from students s join academic_classes c on c.id=s.class_id join departments d on d.id=c.dept_id order by 4,2"),
+    "students": dict(title="Students", table="students", cols=["Name", "Enrollment", "Class", "Academic year", "Account"],
+                     fields=[("name", "Full name", "text", None), ("enrollment", "Enrollment number", "text", None), ("class_id", "Class", "select", "classes"), ("academic_year", "Academic year", "text", None)],
+                     sql=f"select s.id, s.name, s.enrollment, {CLASS_LABEL}, coalesce(s.academic_year,c.year), case when s.user_id is null then 'Not registered' else 'Linked' end from students s join academic_classes c on c.id=s.class_id join departments d on d.id=c.dept_id order by 4,2"),
     "faculty": dict(title="Faculty", table="faculty", cols=["Code", "Name", "Email", "Dept", "Weekly limit", "Account"],
                     fields=[("code", "Faculty ID", "text", None), ("name", "Full name", "text", None), ("email", "Email", "text", None),
                             ("dept_id", "Department", "select", "depts"), ("max_load", "Max hours per week", "number", None)],
@@ -89,7 +83,7 @@ def save(ent):
             run(f"insert into {spec['table']}({','.join(cols)}) values({','.join('?' * len(cols))})", vals)
         audit(f"{spec['title']}: {'updated' if rid else 'added'} {vals[0]}")
         flash("Saved.", "o")
-    except DB_INTEGRITY_ERRORS:
+    except Exception:
         flash("That code, number, or combination already exists.", "e")
     return back
 
@@ -108,28 +102,37 @@ def delete(ent, rid):
     return redirect(url_for("admin.crud", ent=ent))
 
 
+def _import(kind, func, ent):
+    f = request.files.get("file")
+    back = redirect(url_for("admin.crud", ent=ent))
+    if not f:
+        flash("Choose a CSV file.", "e")
+        return back
+    update = bool(request.form.get("update"))
+    res = func(f.read().decode("utf-8-sig", "ignore"), update)
+    if res["error"]:
+        flash(res["error"], "e")
+        return back
+    extra = f", {res['classes']} new class(es) created" if res["classes"] else ""
+    audit(f"Imported {kind}: {res['added']} added, {res['updated']} updated, {res['skipped']} skipped")
+    flash(f"{kind.capitalize()} import: {res['added']} added, {res['updated']} updated, {res['skipped']} skipped{extra}.", "o" if res["added"] or res["updated"] else "e")
+    for note in res["notes"][:6]:
+        flash(note, "e")
+    if len(res["notes"]) > 6:
+        flash(f"...and {len(res['notes']) - 6} more notes.", "e")
+    return back
+
+
 @bp.post("/students/import")
 @role("admin")
 def import_students():
-    f = request.files.get("file")
-    if not f:
-        flash("Choose a CSV file.", "e")
-        return redirect(url_for("admin.crud", ent="students"))
-    ok = bad = 0
-    for r in csv.DictReader(io.StringIO(f.read().decode("utf-8-sig", "ignore"))):
-        c = one("""select c.id from academic_classes c join departments d on d.id=c.dept_id
-                   where d.code=? and c.semester=? and c.division=?""", ((r.get("dept_code") or "").strip(), (r.get("semester") or "").strip(), (r.get("division") or "").strip()))
-        if not c or not (r.get("name") or "").strip():
-            bad += 1
-            continue
-        try:
-            run("insert into students(name,enrollment,class_id) values(?,?,?)", (r["name"].strip(), (r.get("enrollment") or "").strip(), c["id"]))
-            ok += 1
-        except DB_INTEGRITY_ERRORS:
-            bad += 1
-    audit(f"Imported students: {ok} added, {bad} skipped")
-    flash(f"{ok} student(s) imported, {bad} skipped (duplicate, missing, or unknown class).", "o" if ok else "e")
-    return redirect(url_for("admin.crud", ent="students"))
+    return _import("students", import_service.import_students, "students")
+
+
+@bp.post("/faculty/import")
+@role("admin")
+def import_faculty():
+    return _import("faculty", import_service.import_faculty, "faculty")
 
 
 @bp.route("/settings", methods=["GET", "POST"])

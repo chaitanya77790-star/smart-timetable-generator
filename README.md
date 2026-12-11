@@ -1,6 +1,6 @@
 # Smart Timetable Generator
 
-A complete college timetable management system built with **Python (Flask)** and **SQLite**.
+A complete college timetable management system built with **Python (Flask)** and **SQLite for local development**, with **Supabase PostgreSQL support for deployment**.
 Theme: Vampire Black `#09080E` and Blaze Orange `#FE6807`. The sidebar is always black; the page area follows the device light or dark setting.
 
 ## Run it
@@ -15,7 +15,7 @@ Run the tests: `python -m pytest`
 ## Your college data (loaded automatically)
 The files in `data/` come from the four PDFs you provided:
 - `data/students.csv`: 60 students (30 for 2025-26, 30 for 2026-27) in COMP, IT, MECH, AU, and CIVIL
-- `data/faculty.csv`: 40 faculty records (20 for each year; the same 20 people, with year-specific IDs)
+- `data/faculty.csv`: 40 faculty records with temporary passwords; the faculty CSV uses `name,faculty_id,branch,email,password` and has no academic-year column
 
 On the first start the app loads them, creates the accounts, adds sample subjects and rooms, then **generates and publishes a timetable** for the current academic year (2026-27). Delete `timetable.db` to start again from this data.
 
@@ -24,9 +24,9 @@ On the first start the app loads them, creates the accounts, adds sample subject
 |---|---|---|
 | Admin | admin@college.edu | Admin@123 |
 | Student (example) | aarav.sharma.201@comp.students.college.example | Demo-COMP-201-X7 |
-| Faculty (example) | nehakulkarni.comp@faculty.college.example | Demo-FAC27COMP01-X7 |
+| Faculty (example) | nehakulkarni.comp@faculty.college.example | see `data/faculty.csv` |
 
-Every student uses the email and demo password from the PDF. The faculty PDFs have no passwords, so faculty logins use the same pattern: `Demo-<Faculty ID>-X7` (for example `Demo-FAC27IT02-X7`) with the 2026-27 Faculty ID. Faculty have one login each, linked to their 2026-27 record.
+Every student uses the email and demo password from `data/students.csv`. Faculty use the email and temporary password from `data/faculty.csv` (the `password` column of their 2026-27 row). Faculty records with the same email share one login. Faculty should change their temporary password under Profile and password after the first login.
 
 ### What was assumed (the PDFs do not say)
 - Second Year = semester 3 and Third Year = semester 5, division A, 60 students per class (the PDFs list only a few sample students per class).
@@ -43,7 +43,7 @@ To send real email, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and 
 ## What is included
 - **Authentication:** login (Remember me, show/hide password, rate limiting, generic errors), sign up linked to college records, forgot and reset password (hashed, single-use, 30-minute tokens), logout, change password, profile, idle session expiry, disabled accounts, audit log.
 - **Roles:** Admin (several admins allowed), Faculty, Student. Permissions are checked on the server for every page.
-- **College data:** departments, classes (semester and division), students (with CSV import), faculty (weekly limit), subjects (theory or practical), classrooms and labs (capacity), faculty availability, timings and breaks.
+- **College data:** departments, classes (semester and division), students and faculty (both with CSV import and an update option; see `data/sample_students_import.csv` and `data/sample_faculty_import.csv`), faculty weekly limit, subjects (theory or practical), classrooms and labs (capacity), faculty availability, timings and breaks.
 - **Generator:** constraint-based scheduling. Hard rules: no faculty, room, or class double-booking; weekly hours met; availability, capacity, and room type respected; practicals in 2 consecutive periods that do not cross the break. Soft preferences: even spread, balanced days, same room for a class. If it cannot finish, it explains why.
 - **Versions:** every generation creates a draft. Publish a conflict-free draft to make it live (older versions are archived). Copy any version into a new editable draft.
 - **Editor:** click a cell to edit, move, add, or remove a session. Every change is validated before saving.
@@ -72,3 +72,28 @@ templates/  static/  tests/
 - A manual edit moves one period at a time; the two periods of a practical are not forced to stay together after manual edits.
 - For real use set `SECRET_KEY`, `HTTPS=1`, serve behind HTTPS, and change the demo passwords.
 - Labs are not tied to a department yet, so a practical can be placed in any free lab (for example a COMP practical in "Auto Lab").
+
+## Put it on GitHub (repo commands)
+Create an empty repository on github.com first (no README, no .gitignore), then run in this folder:
+```
+git init
+git add .
+git commit -m "Smart Timetable Generator"
+git branch -M main
+git remote add origin https://github.com/YOUR_USERNAME/smart-timetable-generator.git
+git push -u origin main
+```
+If Git asks who you are: `git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"`.
+`.gitignore` keeps `timetable.db` out of the repo. Use a private repository, because `data/` holds the demo passwords.
+
+To publish later changes: `git add .`, `git commit -m "message"`, `git push`.
+On PythonAnywhere: `git clone https://github.com/YOUR_USERNAME/smart-timetable-generator.git`, and after later pushes run `git pull` in that folder and press Reload on the Web tab.
+
+## CSV import columns
+- **Students:** `academic_year,first_name,last_name,email,password,branch,course_year` (the same layout as `data/students.csv`)
+- **Faculty:** `name,faculty_id,branch,email,password` (no academic-year field)
+
+Tick **Update existing records** to change people who are already in the system (name, class or department, and password if one is given). Without the tick, existing records are skipped. A password in the file creates or changes that person's login (8+ characters, letters and numbers). Student classes are created automatically when needed.
+
+### Supabase / Vercel deployment
+Set `DATABASE_URL` in Vercel to your Supabase PostgreSQL connection URI. The app prefers `DATABASE_URL` and falls back to local SQLite only when it is not set. URL-encode special characters in the database password. Never commit the connection URI or real passwords.

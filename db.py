@@ -11,7 +11,7 @@ create table if not exists settings(k text primary key, v text);
 create table if not exists users(id integer primary key, name text not null, email text unique not null, pw text not null, role text not null, status text not null default 'active', sv integer not null default 0, created_at text);
 create table if not exists departments(id integer primary key, name text not null, code text unique not null, hod text);
 create table if not exists academic_classes(id integer primary key, dept_id integer not null, semester integer not null, division text not null, year text not null, strength integer not null, unique(dept_id, semester, division, year));
-create table if not exists students(id integer primary key, name text not null, enrollment text unique not null, class_id integer not null, user_id integer);
+create table if not exists students(id integer primary key, name text not null, enrollment text unique not null, class_id integer not null, user_id integer, academic_year text);
 create table if not exists faculty(id integer primary key, code text unique not null, name text not null, email text, dept_id integer not null, max_load integer not null, user_id integer);
 create table if not exists subjects(id integer primary key, code text unique not null, name text not null, class_id integer not null, type text not null, weekly_hours integer not null, faculty_id integer not null);
 create table if not exists classrooms(id integer primary key, room_no text unique not null, building text not null, type text not null, capacity integer not null);
@@ -36,7 +36,7 @@ class PGConnection:
         # Only tables with generated integer IDs can use lastrowid. settings has no id.
         m = re.match(r"\s*insert\s+into\s+([a-zA-Z_]+)", sql, re.I)
         table = m.group(1).lower() if m else None
-        needs_id = bool(m and table != "settings" and " returning " not in sql.lower())
+        needs_id = bool(m and table not in ("settings", "unavailability") and " returning " not in sql.lower())
         query = sql.rstrip().rstrip(';')
         if needs_id:
             query += " RETURNING id"
@@ -103,6 +103,14 @@ def init_app(app):
         c.executescript(pg_schema)
     else:
         c.executescript(SCHEMA)
+    # Safe schema upgrade for existing databases.
+    if app.config["DATABASE"].startswith(('postgres://', 'postgresql://')):
+        has_year = c.execute("select 1 from information_schema.columns where table_name='students' and column_name='academic_year'").fetchone()
+    else:
+        has_year = any(row[1] == "academic_year" for row in c.execute("pragma table_info(students)").fetchall())
+    if not has_year:
+        c.execute("alter table students add column academic_year text")
+    c.execute("update students set academic_year=(select year from academic_classes where academic_classes.id=students.class_id) where academic_year is null")
     if not c.execute("select 1 from users").fetchone():
         seed(c)
     c.commit()
@@ -135,8 +143,8 @@ def _demo_hash(p):
 
 
 def _csv(name):
-    with open(os.path.join(DATA, name), newline="", encoding="utf-8") as f:
-        return sorted(csv.DictReader(f), key=lambda r: r["academic_year"], reverse=True)  # current year first
+    with open(os.path.join(DATA, name), newline="", encoding="utf-8-sig") as f:
+        return list(csv.DictReader(f))
 
 
 def seed(c):
@@ -151,8 +159,7 @@ def seed(c):
     for r in faculty:
         fid[r["faculty_id"]] = c.execute("insert into faculty(code,name,email,dept_id,max_load) values(?,?,?,?,20)",
                                          (r["faculty_id"], r["name"], r["email"], dept[r["branch"]])).lastrowid
-    for r in faculty:  # head of department: first faculty member of the current year
-        if r["academic_year"] == CURRENT_YEAR and r["faculty_id"].endswith("01"):
+        if r["faculty_id"].endswith("01"):
             c.execute("update departments set hod=? where id=?", (r["name"], dept[r["branch"]]))
     cls = {}
     for year in (CURRENT_YEAR, "2025-26"):
@@ -177,10 +184,16 @@ def seed(c):
         uid = c.execute("insert into users(name,email,pw,role,created_at) values(?,?,?,'student',?)",
                         (f"{r['first_name']} {r['last_name']}", r["email"], _demo_hash(r["password"]), now())).lastrowid
         num = re.search(r"\.(\d{3})@", r["email"]).group(1)
-        c.execute("insert into students(name,enrollment,class_id,user_id) values(?,?,?,?)",
-                  (f"{r['first_name']} {r['last_name']}", f"{r['branch']}-{num}", cls[(r["academic_year"], r["branch"], r["course_year"])], uid))
-    for r in faculty:  # one login per person (their email is the same in both years), linked to the current-year record
-        if r["academic_year"] == CURRENT_YEAR:
-            uid = c.execute("insert into users(name,email,pw,role,created_at) values(?,?,?,'faculty',?)",
-                            (r["name"], r["email"], _demo_hash(f"Demo-{r['faculty_id']}-X7"), now())).lastrowid
-            c.execute("update faculty set user_id=? where id=?", (uid, fid[r["faculty_id"]]))
+        c.execute("insert into students(name,enrollment,class_id,user_id,academic_year) values(?,?,?,?,?)",
+                  (f"{r['first_name']} {r['last_name']}", f"{r['branch']}-{num}", cls[(r["academic_year"], r["branch"], r["course_year"])], uid, r["academic_year"]))
+    # One faculty login per email; prefer the current-year FAC27 password.
+    accounts = {}
+    for r in faculty:
+        if r["email"] not in accounts or r["faculty_id"].startswith("FAC27"):
+            accounts[r["email"]] = r
+    user_ids = {}
+    for email, r in accounts.items():
+        user_ids[email] = c.execute("insert into users(name,email,pw,role,created_at) values(?,?,?,'faculty',?)",
+                                    (r["name"], email, _demo_hash(r["password"]), now())).lastrowid
+    for r in faculty:
+        c.execute("update faculty set user_id=? where id=?", (user_ids[r["email"]], fid[r["faculty_id"]]))

@@ -1,17 +1,36 @@
 {% extends 'base.html' %}{% block body %}
 <h2>{{ spec.title }}</h2>
-<div class="card sc"><table><tr>{% for c in spec.cols %}<th>{{ c }}</th>{% endfor %}<th></th></tr>
+<div class="card"><label>Search {{ spec.title|lower }}<input id="tableSearch" type="search" placeholder="Type to search..." autocomplete="off"></label></div>
+<div class="card sc"><table id="recordsTable"><tr>{% for c in spec.cols %}<th>{{ c }}</th>{% endfor %}<th></th></tr>
 {% for r in rows %}<tr>{% for v in (r|list)[1:] %}<td>{{ v }}</td>{% endfor %}
-<td class="act"><a class="g" href="{{ url_for('admin.crud', ent=ent, edit=r['id']) }}">Edit</a>
+<td class="act"><a class="g" href="{{ url_for('admin.crud', ent=ent, edit=r['id']) }}#record-form">Edit</a>
 <form method="post" action="{{ url_for('admin.delete', ent=ent, rid=r['id']) }}" data-confirm="Delete this record?">{{ csrf_field() }}<button class="x" aria-label="Delete">&#10005;</button></form></td></tr>
 {% else %}<tr><td colspan="{{ spec.cols|length + 1 }}" class="mu">No records yet.</td></tr>{% endfor %}</table></div>
-<div class="card"><h3>{{ 'Edit record' if edit else 'Add new' }}</h3>
+<div class="card" id="record-form"><h3>{{ 'Edit record' if edit else 'Add new' }}</h3>
 <form method="post" action="{{ url_for('admin.save', ent=ent) }}" class="row">{{ csrf_field() }}{% if edit %}<input type="hidden" name="id" value="{{ edit['id'] }}">{% endif %}
 {% for name, label, type, opt in spec.fields %}<label>{{ label }}
 {% if type == 'select' %}<select name="{{ name }}" required>{% for v, l in options[name] %}<option value="{{ v }}" {{ 'selected' if edit and edit[name]|string == v|string }}>{{ l }}</option>{% endfor %}</select>
 {% else %}<input name="{{ name }}" type="{{ 'number' if type == 'number' else 'text' }}" {{ 'min=1' if type == 'number' }} value="{{ edit[name] if edit else '' }}" required>{% endif %}</label>{% endfor %}
 <button class="b">{{ 'Update' if edit else 'Add' }}</button>{% if edit %}<a class="g" href="{{ url_for('admin.crud', ent=ent) }}">Cancel</a>{% endif %}</form></div>
-{% if ent == 'students' %}<div class="card"><h3>Import students from CSV</h3>
-<p class="mu">Columns: name, enrollment, dept_code, semester, division</p>
-<form method="post" action="{{ url_for('admin.import_students') }}" enctype="multipart/form-data" class="row">{{ csrf_field() }}<input type="file" name="file" accept=".csv" required><button class="b">Import</button></form></div>{% endif %}
+{% if ent in ('students', 'faculty') %}<div class="card"><h3>Import {{ ent }} from CSV</h3>
+<p class="mu">Columns: <code>{{ 'academic_year,first_name,last_name,email,password,branch,course_year' if ent == 'students' else 'name,faculty_id,branch,email,password' }}</code><br>
+{% if ent == 'students' %}Course year: First Year, Second Year, or Third Year. A class is created automatically if it does not exist. A password creates the student's login; leave it blank to add the record only.
+{% else %}Branch is the department code (COMP, IT, ...). A password creates the faculty login. Faculty CSV does not include an academic_year column.{% endif %}</p>
+<form method="post" action="{{ url_for('admin.import_students' if ent == 'students' else 'admin.import_faculty') }}" enctype="multipart/form-data" class="row">{{ csrf_field() }}<input type="file" name="file" accept=".csv" required>
+<label class="chk"><input type="checkbox" name="update"> Update existing records (otherwise duplicates are skipped)</label><button class="b">Import</button></form></div>{% endif %}
 {% endblock %}
+
+<script>
+(() => {
+  const input = document.getElementById('tableSearch');
+  const table = document.getElementById('recordsTable');
+  if (!input || !table) return;
+  input.addEventListener('input', () => {
+    const term = input.value.trim().toLocaleLowerCase();
+    table.querySelectorAll('tr').forEach((row, index) => {
+      if (index === 0) return;
+      row.hidden = !row.textContent.toLocaleLowerCase().includes(term);
+    });
+  });
+})();
+</script>

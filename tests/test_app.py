@@ -1,3 +1,4 @@
+import csv
 import re
 import shutil
 import sqlite3
@@ -6,7 +7,7 @@ import security
 from app import create_app
 
 ADMIN = ("admin@college.edu", "Admin@123")
-FAC = ("nehakulkarni.comp@faculty.college.example", "Demo-FAC27COMP01-X7")
+FAC = ("nehakulkarni.comp@faculty.college.example", next(r["password"] for r in csv.DictReader(open("data/faculty.csv", newline="", encoding="utf-8")) if r["faculty_id"] == "FAC27COMP01"))
 STU = ("aarav.sharma.201@comp.students.college.example", "Demo-COMP-201-X7")
 
 
@@ -210,3 +211,57 @@ def test_faculty_sees_only_own_timetable(client):
     login(client, FAC)
     assert client.get("/timetable").status_code == 200
     assert client.get("/admin/faculty").status_code == 403
+
+
+def upload(client, url, text, update=False):
+    import io
+    with client.session_transaction() as s:
+        s.setdefault("_csrf", "tok")
+        data = {"csrf_token": s["_csrf"], "file": (io.BytesIO(text.encode()), "f.csv")}
+    if update:
+        data["update"] = "on"
+    return client.post(url, data=data, content_type="multipart/form-data", follow_redirects=True)
+
+
+SH = "academic_year,first_name,last_name,email,password,branch,course_year\n"
+FH = "academic_year,name,faculty_id,branch,email,password\n"
+
+
+def test_student_import_add_skip_and_update(app, client):
+    login(client, ADMIN)
+    row = "2026-27,New,Learner,new.learner.301@comp.students.college.example,Demo-COMP-301-X7,COMP,Second Year\n"
+    assert b"1 added, 0 updated, 0 skipped" in upload(client, "/admin/students/import", SH + row).data
+    assert b"1 skipped" in upload(client, "/admin/students/import", SH + row).data          # duplicate is skipped
+    changed = row.replace("New,Learner", "Renamed,Learner").replace("Demo-COMP-301-X7", "Changed-Pass-9").replace("COMP,Second", "COMP,Third")
+    assert b"0 added, 1 updated" in upload(client, "/admin/students/import", SH + changed, update=True).data
+    assert rows(app, "select name from students where enrollment='COMP-301'")[0][0] == "Renamed Learner"
+    post(client, "/logout")
+    assert login(client, ("new.learner.301@comp.students.college.example", "Changed-Pass-9")).status_code == 302   # new password works
+    post(client, "/logout")
+    login(client, ADMIN)
+    bad = "2026-27,A,B,weak@x.example,abc,COMP,Second Year\n2026-27,A,B,c@x.example,Demo-ZZ-1-X7,NOPE,Second Year\n"
+    assert b"2 skipped" in upload(client, "/admin/students/import", SH + bad).data
+    assert b"must have these columns" in upload(client, "/admin/students/import", "name,enrollment\nx,y\n").data
+
+
+def test_faculty_import_add_skip_and_update(app, client):
+    login(client, ADMIN)
+    row = "2026-27,New Teacher,FAC27COMP05,COMP,nt.comp@faculty.college.example,Demo-FAC27COMP05-X7\n"
+    assert b"1 added, 0 updated, 0 skipped" in upload(client, "/admin/faculty/import", FH + row).data
+    assert b"1 skipped" in upload(client, "/admin/faculty/import", FH + row).data
+    changed = row.replace("New Teacher", "Renamed Teacher").replace("COMP,nt", "IT,nt")
+    assert b"0 added, 1 updated" in upload(client, "/admin/faculty/import", FH + changed, update=True).data
+    assert rows(app, "select f.name, d.code, f.user_id is not null from faculty f join departments d on d.id=f.dept_id where f.code='FAC27COMP05'")[0] == ("Renamed Teacher", "IT", 1)
+    post(client, "/logout")
+    assert login(client, ("nt.comp@faculty.college.example", "Demo-FAC27COMP05-X7")).status_code == 302
+    post(client, "/logout")
+    login(client, ADMIN)
+    old = "2025-26,Old Year,FAC26COMP09,COMP,oldyear@faculty.college.example,Demo-FAC26COMP09-X7\n"
+    upload(client, "/admin/faculty/import", FH + old)
+    assert rows(app, "select user_id from faculty where code='FAC26COMP09'")[0][0] is None   # past year: record only, no login link
+
+
+def test_faculty_login_uses_the_temporary_password_from_the_data_file(client):
+    assert login(client, FAC).status_code == 302
+    post(client, "/logout")
+    assert b"Invalid email or password" in post(client, "/login", email=FAC[0], password="Demo-FAC27COMP01-X7", follow_redirects=True).data

@@ -1,13 +1,20 @@
-
-.env
-.env.*
-!.env.example
-
-venv/
-.venv/
-venvvenv/
+# Never commit the database (it holds accounts and password hashes) or local files
+timetable.db
+outbox.log
 __pycache__/
-*.py[cod]
-
-*.db
+*.pyc
 .pytest_cache/
+.venv/
+venv/
+.env
+# Extra virtual environment
+venvvenv/
+
+# Private faculty data and passwords
+data/faculty.csv
+# Private faculty data
+/data/faculty.csv
+
+# Virtual environments
+venv/
+venvvenv/
